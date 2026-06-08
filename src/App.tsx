@@ -143,10 +143,7 @@ export default function App() {
       <main className="flex-1 overflow-y-auto w-full mx-auto bg-[radial-gradient(circle_at_top_right,_#0F120F,_#080808)] custom-scrollbar pb-6">
         {messages.length === 0 ? (
           <div className="min-h-full flex flex-col items-center justify-center text-center p-8">
-            <div className="w-[40px] h-[40px] mb-[24px] border border-[#333] rounded-[8px] bg-[#0e0e0e] flex flex-col items-center justify-center text-[#1f1d1d]">
-              <Settings size={20} />
-            </div>
-            <h2 className="text-[14px] font-[800] text-[#000000] bg-[#000000] mb-[12px] uppercase tracking-[1px]">Available Free Models</h2>
+            
           </div>
         ) : (
           <div className="w-full min-h-full p-[16px] md:p-[40px] flex flex-col gap-[16px] md:gap-[24px] max-w-4xl mx-auto">
