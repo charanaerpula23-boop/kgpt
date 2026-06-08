@@ -74,7 +74,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
                         <span className="uppercase tracking-[1px]">{match[1]}</span>
                         <CodeCopyButton text={textContent} />
                       </div>
-                      <div className="max-h-[500px] overflow-y-auto custom-scrollbar">
+                      <div className="max-h-[500px] overflow-y-auto no-scrollbar">
                         <SyntaxHighlighter
                           style={vscDarkPlus as any}
                           language={match[1]}
@@ -95,7 +95,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
                         <span className="uppercase tracking-[1px]">TEXT</span>
                         <CodeCopyButton text={textContent} />
                       </div>
-                      <div className="max-h-[500px] overflow-y-auto custom-scrollbar p-4 text-[13px]">
+                      <div className="max-h-[500px] overflow-y-auto no-scrollbar p-4 text-[13px]">
                         <code className={className} {...props}>{children}</code>
                       </div>
                     </div>

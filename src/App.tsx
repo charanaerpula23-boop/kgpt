@@ -35,7 +35,7 @@ export default function App() {
     let hasAddedMessage = false;
 
     const apiMessages = [
-      { role: 'system', content: 'You are a helpful AI. Keep your responses short, concise, and to the point.' },
+      { role: 'system', content: 'You are K-GPT, developed by Kartikeya and Charan. Powered by Gemma, a large language model trained by Google. Keep your responses short, concise, and to the point.' },
       ...messages, userMsg
     ].map(m => ({
       role: m.role,
