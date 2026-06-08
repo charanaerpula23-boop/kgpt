@@ -1,0 +1,6 @@
+{
+  "name": "K-GPT",
+  "description": "A clean, responsive chatbot leveraging free OpenRouter models with real-time response streaming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
