@@ -1,7 +1,15 @@
+export interface FileAttachment {
+  type: 'image' | 'text';
+  dataUrl?: string; // base64 for image
+  text?: string;    // text content for text files
+  name: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  attachments?: FileAttachment[];
 }
 
 export interface ModelOption {

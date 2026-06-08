@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
-import { Settings, Send, Loader2, Info } from 'lucide-react';
-import { FREE_MODELS, Message } from './types';
+import { Settings, Send, Loader2, Info, X } from 'lucide-react';
+import { FREE_MODELS, Message, FileAttachment } from './types';
 import { ChatMessage } from './components/ChatMessage';
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [selectedModel, setSelectedModel] = useState<string>(FREE_MODELS[0].id);
+  const [attachments, setAttachments] = useState<FileAttachment[]>([]);
 
   // Auto-recover if the selected model is removed from the free models list
   const validModel = FREE_MODELS.some(m => m.id === selectedModel) ? selectedModel : FREE_MODELS[0].id;
@@ -18,29 +19,99 @@ export default function App() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, attachments]);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const newAttachments: FileAttachment[] = [];
+    for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target?.result as string);
+          reader.readAsDataURL(file);
+        });
+        newAttachments.push({ type: 'image', dataUrl, name: file.name });
+      } else {
+        const text = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target?.result as string);
+          reader.readAsText(file);
+        });
+        newAttachments.push({ type: 'text', text, name: file.name });
+      }
+    }
+    setAttachments(prev => [...prev, ...newAttachments]);
+    e.target.value = '';
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!input.trim() || isTyping) return;
+    if ((!input.trim() && attachments.length === 0) || isTyping) return;
 
-    const userMsg: Message = { id: Date.now().toString(), role: 'user', content: input.trim() };
+    const userMsgContent = input.trim();
+    const userMsgAttachments = [...attachments];
+    
+    const userMsg: Message = { 
+      id: Date.now().toString(), 
+      role: 'user', 
+      content: userMsgContent,
+      attachments: userMsgAttachments.length > 0 ? userMsgAttachments : undefined
+    };
+    
     setMessages(prev => [...prev, userMsg]);
     setInput('');
+    setAttachments([]);
     setIsTyping(true);
     setErrorMsg(null);
 
-    // Remove immediate addition of assistant message so the thinking animation shows up
     const assistantMsgId = (Date.now() + 1).toString();
     let hasAddedMessage = false;
 
     const apiMessages = [
       { role: 'system', content: 'You are K-GPT, developed by Kartikeya and Charan. Powered by Gemma, a large language model trained by Google. Keep your responses short, concise, and to the point.' },
       ...messages, userMsg
-    ].map(m => ({
-      role: m.role,
-      content: m.content
-    }));
+    ].map(m => {
+      if (m.role === 'user' && m.attachments && m.attachments.length > 0) {
+        let textContent = m.content;
+        const contentArr: any[] = [];
+        
+        const textAttachments = m.attachments.filter(a => a.type === 'text');
+        if (textAttachments.length > 0) {
+          const texts = textAttachments.map(a => `\n\n--- Attachment: ${a.name} ---\n${a.text}\n--- End Attachment ---\n`);
+          textContent += texts.join('');
+        }
+
+        if (textContent.trim()) {
+          contentArr.push({ type: 'text', text: textContent });
+        }
+
+        const imageAttachments = m.attachments.filter(a => a.type === 'image');
+        for (const img of imageAttachments) {
+          if (img.dataUrl) {
+            contentArr.push({
+              type: 'image_url',
+              image_url: { url: img.dataUrl }
+            });
+          }
+        }
+
+        // If it's only images and no text, OpenRouter/OpenAI still expects some text in many cases, but contentArr handles it
+        // Check if contentArr only has images, we might want to add empty text just in case
+        if (contentArr.length > 0 && !contentArr.some(c => c.type === 'text')) {
+           contentArr.unshift({ type: 'text', text: '' });
+        }
+
+        return { role: m.role, content: contentArr };
+      }
+      return { role: m.role, content: m.content || '' };
+    });
 
     try {
       const response = await fetch('/api/chat', {
@@ -177,31 +248,53 @@ export default function App() {
 
       {/* Input area */}
       <footer className="shrink-0 border-t border-[#222] bg-[#080808] p-[16px] md:p-[24px_40px] flex items-center">
-        <div className="w-full flex items-center relative gap-[16px] max-w-4xl mx-auto bg-[#111] p-[8px_16px] md:p-[12px_20px] rounded-[12px] border border-[#333]">
-          <label className="text-[#666] cursor-pointer hover:text-[#00FF41] transition-colors shrink-0">
-            <input type="file" className="hidden" />
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-          </label>
-          <form 
-            onSubmit={handleSubmit}
-            className="flex-1 flex items-center h-full w-full"
-          >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your message..."
-              className="flex-1 w-full bg-transparent border-none text-[#E0E0E0] text-[16px] md:text-[18px] outline-none font-sans"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || isTyping}
-              className="ml-[12px] md:ml-[20px] flex items-center gap-[6px] md:gap-[8px] bg-[#00FF41] text-black border-none px-[16px] md:px-[24px] py-[10px] md:py-[12px] rounded-[8px] font-bold cursor-pointer text-[14px] md:text-[16px] disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#00cc33] transition-colors shrink-0"
+        <div className="w-full relative max-w-4xl mx-auto flex flex-col gap-2">
+          {attachments.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-2">
+              {attachments.map((att, idx) => (
+                <div key={idx} className="bg-[#111] border border-[#333] rounded-[8px] pl-[12px] pr-[8px] py-[6px] flex items-center gap-2 max-w-[200px] relative group">
+                  {att.type === 'image' && att.dataUrl ? (
+                    <img src={att.dataUrl} alt={att.name} className="w-8 h-8 object-cover rounded-[4px]" />
+                  ) : (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                  )}
+                  <span className="text-[12px] font-mono text-[#E0E0E0] truncate">{att.name}</span>
+                  <button 
+                    onClick={() => removeAttachment(idx)}
+                    className="ml-auto bg-[#333] hover:bg-[#ff4141] text-white rounded-full p-1 transition-colors"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-[16px] bg-[#111] p-[8px_16px] md:p-[12px_20px] rounded-[12px] border border-[#333]">
+            <label className="text-[#666] cursor-pointer hover:text-[#00FF41] transition-colors shrink-0">
+              <input type="file" multiple className="hidden" onChange={handleFileSelect} />
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+            </label>
+            <form 
+              onSubmit={handleSubmit}
+              className="flex-1 flex items-center h-full w-full"
             >
-              <span className="hidden sm:inline">SEND</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-[16px] h-[16px] md:w-[18px] md:h-[18px] sm:ml-2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            </button>
-          </form>
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Type your message..."
+                className="flex-1 w-full bg-transparent border-none text-[#E0E0E0] text-[16px] md:text-[18px] outline-none font-sans"
+              />
+              <button
+                type="submit"
+                disabled={(!input.trim() && attachments.length === 0) || isTyping}
+                className="ml-[12px] md:ml-[20px] flex items-center gap-[6px] md:gap-[8px] bg-[#00FF41] text-black border-none px-[16px] md:px-[24px] py-[10px] md:py-[12px] rounded-[8px] font-bold cursor-pointer text-[14px] md:text-[16px] disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#00cc33] transition-colors shrink-0"
+              >
+                <span className="hidden sm:inline">SEND</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-[16px] h-[16px] md:w-[18px] md:h-[18px] sm:ml-2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              </button>
+            </form>
+          </div>
         </div>
       </footer>
     </div>
