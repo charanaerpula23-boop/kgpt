@@ -53,7 +53,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
       </div>
       
       <div
-        className={`max-w-[85%] md:max-w-[80%] p-[12px_16px] md:p-[16px_20px] rounded-[2px] leading-[1.5] text-[13px] md:text-[14px] ${
+        className={`max-w-[85%] md:max-w-[80%] p-[16px_20px] md:p-[20px_24px] rounded-[2px] leading-[1.5] text-[15px] md:text-[16px] ${
           isUser
             ? 'bg-[#1A1A1A] border-r-[3px] border-[#333]'
             : 'bg-[#111] border-l-[3px] border-[#00FF41] w-full'
